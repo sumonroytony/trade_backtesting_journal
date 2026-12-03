@@ -1,0 +1,73 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ColumnType {
+  TEXT
+  NUMBER
+  DATE
+  TIME
+  IMAGE
+  SELECT
+  TEXTAREA
+  FORMULA
+}
+
+model User {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  passwordHash String
+  createdAt    DateTime  @default(now())
+  journals     Journal[]
+}
+
+model Journal {
+  id               String         @id @default(uuid())
+  userId           String
+  name             String
+  pnlColumnKey     String?
+  outcomeColumnKey String?
+  dateColumnKey    String?
+  timeColumnKey    String?
+  propRules        Json?
+  checklistItems   Json?
+  createdAt        DateTime       @default(now())
+  user             User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  columns          ColumnConfig[]
+  trades           TradeEntry[]
+
+  @@index([userId])
+}
+
+model ColumnConfig {
+  id        String     @id @default(uuid())
+  journalId String
+  name      String
+  key       String
+  type      ColumnType
+  options   Json?
+  formula   String?
+  order     Int
+  isVisible Boolean    @default(true)
+  createdAt DateTime   @default(now())
+  journal   Journal    @relation(fields: [journalId], references: [id], onDelete: Cascade)
+
+  @@unique([journalId, key])
+  @@index([journalId, order])
+}
+
+model TradeEntry {
+  id        String   @id @default(uuid())
+  journalId String
+  data      Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  journal   Journal  @relation(fields: [journalId], references: [id], onDelete: Cascade)
+
+  @@index([journalId, createdAt])
+}
