@@ -116,6 +116,14 @@ export function ImageUploader({
   }
 
   function removeItem(idx: number) {
+    const target = value[idx];
+    if (target?.url) {
+      void fetch("/api/upload", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: target.url }),
+      }).catch(() => {});
+    }
     onChange(value.filter((_, i) => i !== idx));
   }
 
@@ -152,7 +160,7 @@ export function ImageUploader({
           {uploading ? (
             <div className="flex items-center gap-2 text-xs text-emerald-400">
               <Loader2 className="h-4 w-4 animate-spin" />
-              <span>Compressing WebP &amp; uploading to ImgBB...</span>
+              <span>Optimizing WebP &amp; uploading...</span>
             </div>
           ) : (
             <>

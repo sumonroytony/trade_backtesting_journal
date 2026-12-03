@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { del, put } from "@vercel/blob";
 import { getSession } from "@/lib/auth";
 
 const MAX_FILE_SIZE = 15 * 1024 * 1024; // 15 MB
@@ -17,10 +18,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const apiKey = process.env.IMGBB_API_KEY;
-    if (!apiKey) {
+    if (!process.env.BLOB_READ_WRITE_TOKEN) {
       return NextResponse.json(
-        { error: "IMGBB_API_KEY is not configured on the server" },
+        {
+          error:
+            "BLOB_READ_WRITE_TOKEN is not configured. Connect Vercel Blob in your project storage settings.",
+        },
         { status: 500 }
       );
     }
@@ -48,49 +51,54 @@ export async function POST(request: Request) {
       );
     }
 
-    const arrayBuffer = await file.arrayBuffer();
-    const base64 = Buffer.from(arrayBuffer).toString("base64");
+    const safeName = (file.name || "chart.webp").replace(/[^a-zA-Z0-9._-]/g, "_");
+    const pathname = `charts/${session.userId}/${Date.now()}-${safeName}`;
 
-    const imgbbForm = new URLSearchParams();
-    imgbbForm.append("key", apiKey);
-    imgbbForm.append("image", base64);
-
-    const imgbbRes = await fetch("https://api.imgbb.com/1/upload", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-      },
-      body: imgbbForm.toString(),
+    const blob = await put(pathname, file, {
+      access: "public",
+      contentType: file.type,
     });
 
-    const json = (await imgbbRes.json()) as {
-      success?: boolean;
-      data?: {
-        url?: string;
-        display_url?: string;
-        thumb?: { url?: string };
-        delete_url?: string;
-      };
-      error?: { message?: string };
-    };
-
-    if (!imgbbRes.ok || !json.success || !json.data?.url) {
-      return NextResponse.json(
-        { error: json.error?.message ?? "ImgBB upload failed" },
-        { status: 502 }
-      );
-    }
-
     return NextResponse.json({
-      url: json.data.url,
-      displayUrl: json.data.display_url ?? json.data.url,
-      thumbUrl: json.data.thumb?.url ?? json.data.display_url ?? json.data.url,
-      deleteUrl: json.data.delete_url,
+      url: blob.url,
+      displayUrl: blob.url,
+      thumbUrl: blob.url,
     });
   } catch (err) {
     console.error("POST /api/upload error:", err);
     return NextResponse.json(
-      { error: "Failed to upload image" },
+      { error: "Failed to upload image to Vercel Blob" },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(request: Request) {
+  try {
+    const session = await getSession();
+    if (!session) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    if (!process.env.BLOB_READ_WRITE_TOKEN) {
+      return NextResponse.json({ success: true });
+    }
+
+    const body = (await request.json()) as { url?: unknown };
+    const url = typeof body.url === "string" ? body.url : "";
+
+    if (
+      url.includes(".public.blob.vercel-storage.com/") &&
+      url.includes(`/charts/${session.userId}/`)
+    ) {
+      await del(url);
+    }
+
+    return NextResponse.json({ success: true });
+  } catch (err) {
+    console.error("DELETE /api/upload error:", err);
+    return NextResponse.json(
+      { error: "Failed to delete image" },
       { status: 500 }
     );
   }

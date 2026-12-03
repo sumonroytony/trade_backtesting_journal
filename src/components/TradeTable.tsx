@@ -576,6 +576,13 @@ function InlineImageCell({
             type="button"
             onClick={(e) => {
               e.stopPropagation();
+              if (img.url) {
+                void fetch("/api/upload", {
+                  method: "DELETE",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ url: img.url }),
+                }).catch(() => {});
+              }
               onChange(images.filter((_, i) => i !== idx));
             }}
             title="Delete image"
