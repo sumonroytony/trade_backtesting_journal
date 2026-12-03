@@ -47,7 +47,7 @@ export function Navbar({
 }: NavbarProps) {
   return (
     <header className="sticky top-0 z-30 border-b border-[#222936] bg-[#0d1017]/95 backdrop-blur-md">
-      <div className="mx-auto flex max-w-[1680px] flex-wrap items-center justify-between gap-3 px-4 py-2.5">
+      <div className="w-full flex flex-wrap items-center justify-between gap-3 px-4 py-2.5">
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-400">

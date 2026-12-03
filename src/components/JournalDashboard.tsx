@@ -472,7 +472,7 @@ export function JournalDashboard({
         onLogout={() => void handleLogout()}
       />
 
-      <main className="mx-auto w-full max-w-[1680px] flex-1 space-y-4 p-4">
+      <main className="w-full flex-1 space-y-4 px-4 py-4">
         <PropTrackerBar
           journal={activeJournal}
           trades={trades}
