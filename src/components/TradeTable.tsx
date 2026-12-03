@@ -1,12 +1,14 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   ArrowUpDown,
   Check,
+  ClipboardPaste,
   Copy,
   Edit3,
   GitCompare,
+  Loader2,
   Maximize2,
   Plus,
   Search,
@@ -14,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { evaluateFormula } from "@/lib/formula";
+import { compressImageToWebP } from "@/lib/imageCompress";
 import type {
   ColumnConfigDTO,
   ImageItem,
@@ -335,7 +338,6 @@ export function TradeTable({
                                   ...prev,
                                   [col.key]: val,
                                 })),
-                              () => onEditTradeModal(trade),
                               (imgIdx) => onOpenLightbox(trade.id, imgIdx)
                             )
                           : renderCell(
@@ -474,11 +476,154 @@ export function TradeTable({
   );
 }
 
+function InlineImageCell({
+  images,
+  onChange,
+  onOpenImage,
+}: {
+  images: ImageItem[];
+  onChange: (items: ImageItem[]) => void;
+  onOpenImage: (idx: number) => void;
+}) {
+  const [uploading, setUploading] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  async function uploadFiles(files: File[]) {
+    const remaining = 3 - images.length;
+    if (remaining <= 0) return;
+    const queue = files
+      .filter((f) => f.type.startsWith("image/"))
+      .slice(0, remaining);
+    if (queue.length === 0) return;
+
+    setUploading(true);
+    try {
+      const uploaded: ImageItem[] = [];
+      for (let i = 0; i < queue.length; i++) {
+        const compressed = await compressImageToWebP(queue[i]);
+        const formData = new FormData();
+        formData.append("file", compressed);
+        const res = await fetch("/api/upload", {
+          method: "POST",
+          body: formData,
+        });
+        const json = (await res.json()) as {
+          url?: string;
+          displayUrl?: string;
+          thumbUrl?: string;
+          deleteUrl?: string;
+        };
+        if (res.ok && json.url) {
+          const chartNum = images.length + uploaded.length + 1;
+          uploaded.push({
+            label: `Chart ${chartNum}`,
+            url: json.url,
+            displayUrl: json.displayUrl ?? json.url,
+            thumbUrl: json.thumbUrl ?? json.url,
+            deleteUrl: json.deleteUrl,
+          });
+        }
+      }
+      if (uploaded.length > 0) {
+        onChange([...images, ...uploaded]);
+      }
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  function handlePaste(e: React.ClipboardEvent) {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    const files: File[] = [];
+    for (const item of Array.from(items)) {
+      if (item.type.startsWith("image/")) {
+        const f = item.getAsFile();
+        if (f) files.push(f);
+      }
+    }
+    if (files.length > 0) {
+      e.preventDefault();
+      e.stopPropagation();
+      void uploadFiles(files);
+    }
+  }
+
+  return (
+    <div className="flex items-center gap-1.5">
+      {images.slice(0, 3).map((img, idx) => (
+        <div
+          key={`${img.url}-${idx}`}
+          className="relative h-10 w-16 shrink-0 overflow-hidden rounded border border-[#2a3344] bg-[#090b0f] group/img"
+        >
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenImage(idx);
+            }}
+            title={`View ${img.label}`}
+            className="h-full w-full cursor-pointer"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={img.thumbUrl || img.displayUrl}
+              alt={img.label}
+              className="h-full w-full object-cover"
+            />
+          </button>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onChange(images.filter((_, i) => i !== idx));
+            }}
+            title="Delete image"
+            className="absolute top-0.5 right-0.5 rounded bg-black/80 hover:bg-rose-600 p-0.5 text-white transition-colors cursor-pointer"
+          >
+            <X className="h-2.5 w-2.5" />
+          </button>
+        </div>
+      ))}
+
+      {images.length < 3 && (
+        <div
+          tabIndex={0}
+          onPaste={handlePaste}
+          onClick={() => fileRef.current?.click()}
+          title="Click to upload or focus & press Ctrl+V to paste image"
+          className="flex h-10 items-center gap-1 rounded border border-dashed border-[#344056] bg-[#0b0e14] hover:border-emerald-500/70 focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400/50 focus:outline-none px-2 text-[10px] text-slate-300 cursor-pointer select-none"
+        >
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/gif"
+            multiple
+            className="hidden"
+            onChange={(e) => {
+              const files = Array.from(e.target.files ?? []);
+              if (files.length > 0) void uploadFiles(files);
+              e.target.value = "";
+            }}
+          />
+          {uploading ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-400" />
+          ) : (
+            <>
+              <ClipboardPaste className="h-3 w-3 text-emerald-400 shrink-0" />
+              <span>Paste / +</span>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function renderInlineInput(
   col: ColumnConfigDTO,
   draftData: Record<string, unknown>,
   onChange: (val: unknown) => void,
-  onOpenModal: () => void,
   onOpenImage: (idx: number) => void
 ) {
   if (col.type === "FORMULA") {
@@ -495,33 +640,11 @@ function renderInlineInput(
   if (col.type === "IMAGE") {
     const imgs = Array.isArray(raw) ? (raw as ImageItem[]) : [];
     return (
-      <div className="flex items-center gap-1.5">
-        {imgs.slice(0, 3).map((img, idx) => (
-          <button
-            key={`${img.url}-${idx}`}
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onOpenImage(idx);
-            }}
-            className="h-10 w-16 overflow-hidden rounded border border-[#2a3344] bg-[#090b0f] cursor-pointer"
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={img.thumbUrl || img.displayUrl}
-              alt={img.label}
-              className="h-full w-full object-cover"
-            />
-          </button>
-        ))}
-        <button
-          type="button"
-          onClick={onOpenModal}
-          className="rounded border border-[#2b3446] bg-[#0b0e14] hover:border-emerald-500/60 px-2 py-1 text-[11px] text-slate-300 cursor-pointer"
-        >
-          {imgs.length > 0 ? "Edit" : "+ Chart"}
-        </button>
-      </div>
+      <InlineImageCell
+        images={imgs}
+        onChange={onChange}
+        onOpenImage={onOpenImage}
+      />
     );
   }
 
