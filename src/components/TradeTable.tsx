@@ -699,6 +699,17 @@ function renderInlineInput(
     );
   }
 
+  if (col.type === "TEXTAREA") {
+    return (
+      <textarea
+        rows={2}
+        value={String(raw ?? "")}
+        onChange={(e) => onChange(e.target.value)}
+        className="w-full min-w-[180px] rounded border border-emerald-500/50 bg-[#0b0e14] px-2 py-1 text-xs text-slate-100 focus:outline-none"
+      />
+    );
+  }
+
   return (
     <input
       type="text"
@@ -781,9 +792,9 @@ function renderCell(
     if (!str) return <span className="text-slate-600">—</span>;
     const lower = str.toLowerCase();
     let badge = "bg-[#1a202c] text-slate-200 border-[#2b3446]";
-    if (lower === "win" || lower === "long") {
+    if (lower === "win" || lower === "long" || lower === "yes") {
       badge = "bg-emerald-500/15 text-emerald-300 border-emerald-500/30";
-    } else if (lower === "loss" || lower === "short") {
+    } else if (lower === "loss" || lower === "short" || lower === "no") {
       badge = "bg-rose-500/15 text-rose-300 border-rose-500/30";
     } else if (lower === "breakeven" || lower === "be") {
       badge = "bg-amber-500/15 text-amber-300 border-amber-500/30";
@@ -798,6 +809,16 @@ function renderCell(
   }
 
   const text = String(raw ?? "");
+  if (col.type === "TEXTAREA") {
+    return text ? (
+      <span className="whitespace-pre-wrap line-clamp-2 block max-w-[260px] text-slate-300">
+        {text}
+      </span>
+    ) : (
+      <span className="text-slate-600">—</span>
+    );
+  }
+
   return text ? (
     <span className="truncate block max-w-[240px]">{text}</span>
   ) : (

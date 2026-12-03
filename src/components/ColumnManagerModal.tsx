@@ -173,13 +173,32 @@ export function ColumnManagerModal({
             </div>
 
             {type === "SELECT" && (
-              <input
-                type="text"
-                value={optionsText}
-                onChange={(e) => setOptionsText(e.target.value)}
-                placeholder="Comma-separated options (e.g. A+, A, B, C)"
-                className="w-full rounded-lg border border-[#252d3d] bg-[#11151c] px-3 py-2 text-xs text-slate-100 focus:border-emerald-500/60 focus:outline-none"
-              />
+              <div className="space-y-1.5">
+                <input
+                  type="text"
+                  value={optionsText}
+                  onChange={(e) => setOptionsText(e.target.value)}
+                  placeholder="Comma-separated options (e.g. Yes, No or A+, A, B)"
+                  className="w-full rounded-lg border border-[#252d3d] bg-[#11151c] px-3 py-2 text-xs text-slate-100 focus:border-emerald-500/60 focus:outline-none"
+                />
+                <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-slate-400">
+                  <span>Presets:</span>
+                  {[
+                    { label: "Yes / No", value: "Yes, No" },
+                    { label: "Win / Loss / BE", value: "Win, Loss, Breakeven" },
+                    { label: "Long / Short", value: "Long, Short" },
+                  ].map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => setOptionsText(preset.value)}
+                      className="rounded bg-[#181f2c] px-2 py-0.5 text-slate-200 hover:bg-[#232d40] cursor-pointer"
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
             )}
 
             {type === "FORMULA" && (
