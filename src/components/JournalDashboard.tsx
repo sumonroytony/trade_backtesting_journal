@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { LayoutGrid, Table2 } from "lucide-react";
 import { exportTradesToCsv } from "@/lib/csv";
+import { exportJournalWithImagesZip } from "@/lib/exportZip";
 import { Navbar } from "./Navbar";
 import { PropTrackerBar } from "./PropTrackerBar";
 import { AnalyticsPanel } from "./AnalyticsPanel";
@@ -52,6 +53,7 @@ export function JournalDashboard({
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [csvImportOpen, setCsvImportOpen] = useState(false);
   const [compareModalOpen, setCompareModalOpen] = useState(false);
+  const [exportingZip, setExportingZip] = useState(false);
   const [lightboxTarget, setLightboxTarget] = useState<{
     tradeId: string;
     imageIdx: number;
@@ -405,6 +407,16 @@ export function JournalDashboard({
     URL.revokeObjectURL(url);
   }
 
+  async function handleExportZip() {
+    if (!activeJournal || exportingZip) return;
+    setExportingZip(true);
+    try {
+      await exportJournalWithImagesZip(activeJournal, activeColumns, trades);
+    } finally {
+      setExportingZip(false);
+    }
+  }
+
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
     router.push("/login");
@@ -469,6 +481,8 @@ export function JournalDashboard({
         onOpenCsvImport={() => setCsvImportOpen(true)}
         onExportCsv={handleExportCsv}
         onExportJson={handleExportJson}
+        onExportZip={() => void handleExportZip()}
+        exportingZip={exportingZip}
         onLogout={() => void handleLogout()}
       />
 

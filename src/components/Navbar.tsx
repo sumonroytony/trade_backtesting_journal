@@ -4,6 +4,8 @@ import {
   CandlestickChart,
   Columns3,
   Download,
+  FolderArchive,
+  Loader2,
   LogOut,
   Plus,
   Settings2,
@@ -26,6 +28,8 @@ interface NavbarProps {
   onOpenCsvImport: () => void;
   onExportCsv: () => void;
   onExportJson: () => void;
+  onExportZip: () => void;
+  exportingZip: boolean;
   onLogout: () => void;
 }
 
@@ -43,6 +47,8 @@ export function Navbar({
   onOpenCsvImport,
   onExportCsv,
   onExportJson,
+  onExportZip,
+  exportingZip,
   onLogout,
 }: NavbarProps) {
   return (
@@ -131,6 +137,21 @@ export function Navbar({
               className="px-2 py-1.5 text-xs text-slate-400 hover:bg-[#1f2633] hover:text-slate-200 transition-colors cursor-pointer"
             >
               JSON
+            </button>
+            <div className="h-4 w-px bg-[#252d3d]" />
+            <button
+              type="button"
+              disabled={exportingZip}
+              onClick={onExportZip}
+              title="Export Full Backup ZIP (Data + All Images)"
+              className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-emerald-300 hover:bg-emerald-500/15 disabled:opacity-50 transition-colors cursor-pointer"
+            >
+              {exportingZip ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <FolderArchive className="h-3.5 w-3.5" />
+              )}
+              <span>{exportingZip ? "Zipping..." : "ZIP + Images"}</span>
             </button>
           </div>
 
